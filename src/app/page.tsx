@@ -34,12 +34,15 @@ export default function Home() {
         </form>);
 
         ws.onmessage = (msg) => {
-            const { players, master } = shared.parse("lobby", msg);
-            setDisplay(<Lobby pseudo={player_pseudo} socket={ws} players={players} master={master}></Lobby>);
+            const lobbyData = shared.parse("lobby", msg);
+            if (lobbyData === null) return;
+
+            const base = { pseudo: player_pseudo, socket: ws, display: setDisplay };
+            setDisplay(<Lobby base={base} players={lobbyData.players} master={lobbyData.master}></Lobby>);
         }  
 
         ws.onerror = (err) => {
-            console.error(err);
+            console.error(JSON.stringify(err));
         }
     }, []);
 

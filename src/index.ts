@@ -20,8 +20,9 @@ function logout(player: Player) {
     players.delete(player.id);
     
     const master = get_master();
-    const msg = lobby_message(master.pseudo);
+    if (master === undefined) return;
 
+    const msg = lobby_message(master.pseudo);
     broadcast(msg);
 }
 
@@ -29,26 +30,38 @@ server.on("connection", (socket) => {
     const id = randomUUID();
     const player = { id, socket, pseudo: "", joined: -1 };
 
-    socket.onmessage = (msg) => shared.silent_fail(() => {
-        const data = JSON.parse(msg.data.toString());
-        switch(data.event) {
-            case "connect":
-                const { pseudo } = shared.parse("connect", msg);
-                player.pseudo = pseudo;
-                player.joined = Date.now();
+    socket.onmessage = (msg) => {
+        try {
+            const data = JSON.parse(msg.data.toString());
+            switch(data.event) {
+                case "connect":
+                    const connectData = shared.parse("connect", msg);
+                    if (connectData === null) return;
 
-                const current_master = get_master()?.pseudo;
-                if (current_master !== undefined) {
-                    const b_msg = shared.create_message("lobby", { players: players.size + 1, master: current_master });
-                    broadcast(b_msg);
-                }
+                    player.pseudo = connectData.pseudo;
+                    player.joined = Date.now();
 
-                players.set(id, player);
+                    const current_master = get_master()?.pseudo;
+                    if (current_master !== undefined) {
+                        const b_msg = shared.create_message("lobby", { players: players.size + 1, master: current_master });
+                        broadcast(b_msg);
+                    }
 
-                const master = get_master();
-                socket.send(lobby_message(master.pseudo));
+                    players.set(id, player);
+
+                    const master = get_master();
+                    socket.send(lobby_message(master.pseudo));
+                    break;
+
+                case "start":
+                    if (get_master().id === id) broadcast(shared.create_message("start", {}));
+
+                    break;
+            }
+        } catch(e) {
+            console.log("Ignored msg : " + msg.data);
         }
-    });
+    };
 
     const logout_player = () => logout(player);
     socket.onclose = () => logout_player();

@@ -1,3 +1,4 @@
+import { Dispatch, JSX, SetStateAction } from "react";
 import { MessageEvent as ServerMessage } from "ws";
 import z from "zod";
 
@@ -9,12 +10,20 @@ const event_parser = {
     lobby: z.object({
         players: z.number().min(1),
         master: z.string()
-    })
+    }),
+
+    start: z.object({})
 }
 
 type EventParser = typeof event_parser;
 type EventKey = keyof EventParser;
 type EventValue<K extends EventKey> = z.infer<EventParser[K]>;
+
+export interface BaseParams {
+    pseudo: string,
+    socket: WebSocket,
+    display: Dispatch<SetStateAction<JSX.Element>>
+}
 
 const shared = {
     serverPort: 8080,
@@ -23,24 +32,16 @@ const shared = {
         event, content
     }),
 
-    parse: <K extends EventKey>(event: K, msg: ServerMessage|MessageEvent): EventValue<K> => {
+    parse: <K extends EventKey>(event: K, msg: ServerMessage|MessageEvent): EventValue<K>|null => {
         const data = JSON.parse(msg.data.toString());
-        if (data.event !== event) throw new Error(`Found unexpected event : ${data.event}`);
+        if (data.event !== event) return null;
 
         const parser = event_parser[event];
         const parsed = parser.safeParse(data.content);
-        if (!parsed.success) throw new Error(`Received unexpected content for event ${event} : ${JSON.stringify(data.content)}`);
+        if (!parsed.success) return null;
 
         return parsed.data as z.infer<EventParser[K]>;
     },
-    
-    silent_fail: (fn: () => void) => {
-        try {
-            fn();
-        } catch(e) {
-            console.log(e);
-        }
-    }
 }
 
 export default shared;
