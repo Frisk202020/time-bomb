@@ -1,69 +1,47 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client"
+
+import shared from "@/shared";
+import { useEffect, useState } from "react";
+import Lobby from "./lobby";
 
 export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+    let player_pseudo: string = "";
+
+    const [display, setDisplay] = useState(<p>Connecting...</p>);
+
+    useEffect(() => {
+        const protocol = window.location.protocol === 'http:' ? 'ws' : 'wss';
+        const ws = new WebSocket(`${protocol}://${window.location.hostname}:8080`);
+
+        ws.onopen = () => setDisplay(<form onSubmit={(ev) => {
+            ev.preventDefault();
+            
+            const formData = new FormData(ev.currentTarget);
+            const pseudo = formData.get("pseudo");
+            if (pseudo === null) return;
+
+            player_pseudo = pseudo.toString();
+            const data = JSON.stringify({ 
+                event: "connect", 
+                content: { pseudo: player_pseudo }
+            });
+
+            ws.send(data);
+        }}>
+            <label htmlFor="pseudo">Pseudo</label>
+            <input name="pseudo" required={true}></input>
+            <button type="submit">Se connecter</button>
+        </form>);
+
+        ws.onmessage = (msg) => {
+            const { players, master } = shared.parse("lobby", msg);
+            setDisplay(<Lobby pseudo={player_pseudo} socket={ws} players={players} master={master}></Lobby>);
+        }  
+
+        ws.onerror = (err) => {
+            console.error(err);
+        }
+    }, []);
+
+    return display;
 }

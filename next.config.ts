@@ -2,8 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  cacheComponents: false,
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+    agentFeedback: false
+  }
 };
 
 export default nextConfig;
