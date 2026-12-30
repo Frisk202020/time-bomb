@@ -19,7 +19,10 @@ export const event_parser = {
             pseudo: z.string(),
             cards: z.array(z.uuid())
         })),
-        cards: z.array(z.enum(cards)),
+        cards: z.array(z.object({
+            id: z.uuid(),
+            value: z.enum(cards)
+        })),
         traitor: z.boolean()
     }),
 

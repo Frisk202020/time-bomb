@@ -29,7 +29,7 @@ function logout(player: Player) {
 
 interface PlayerGameData {
     id: UUID,
-    cards: Map<string, Card>,
+    cards: Map<UUID, Card>,
     traitor: boolean
 }
 
@@ -95,7 +95,7 @@ server.on("connection", (socket) => {
 
                         const gameData = game.get(p.pseudo)!;
                         p.socket.send(shared.create_message("gameInfo", {
-                            cards: gameData.cards.values().toArray(),
+                            cards: gameData.cards.entries().map(([k, v]) => ({ id: k, value: v })).toArray(),
                             players: x,
                             traitor: gameData.traitor
                         }));

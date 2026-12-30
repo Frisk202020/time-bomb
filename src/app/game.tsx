@@ -59,15 +59,9 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
 
     const [disabled, setDisabled] = useState(true);
     const [ready, setReady] = useState(false);
-
     const [selectedCard, setSelectedCard] = useState<string|null>(null);
 
-    const ownHand = <div className="center" style={{width: "20vw"}}>
-        {gameInfo.cards.map((x, i) => <p key={`card.${i}`}>{x}</p>)}
-    </div>
-
     const player_cards = new Map<string, Map<string, CardState>>();
-
     const players = new Map<string, JSX.Element>();
     gameInfo.players.forEach((p) => {
         const states = new Map<string, CardState>();
@@ -102,6 +96,18 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
         player_cards.set(p.pseudo, states);
     });
 
+    const ownHand = <div className="center">
+        <p>Main personnelle</p>
+        <div style={{width: "80vw", display: "flex", flexWrap: "wrap"}}>
+            {gameInfo.cards.map((x, i) => <div
+                className={`card ${player_cards.get(base.pseudo)!.get(x.id)!.className[0] === 'flipped' ? 'flipped' : ''}`}
+                key={`card.${i}`}
+            >
+                <img src={`/${x.value}.png`}></img>
+            </div>)}
+        </div>
+    </div>
+
     const opponentNames = players.keys().filter((k) => k !== base.pseudo).toArray();
     const [selectedPlayer, setSelectedPlayer] = useState("");
     const [global, setGlobal] = useState(false);
@@ -117,7 +123,7 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
                     key={`player.${i}`} 
                     onClick={() => base.socket.send(shared.create_message("changeHand", { player: p }))}
                 >
-                    {p === base.pseudo ? "Vous" : p}
+                    {p}
                 </button>)}
             </div>
 
