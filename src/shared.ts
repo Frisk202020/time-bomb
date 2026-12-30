@@ -26,8 +26,13 @@ export const event_parser = {
     start: z.object({}),
     ready: z.object({}),
     scissors: z.object({}),
+
     changeHand: z.object({
         player: z.string()
+    }),
+
+    selectCard: z.object({
+        card: z.string()
     })
 };
 

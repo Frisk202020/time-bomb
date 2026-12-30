@@ -54,6 +54,7 @@ let game: Game|null = null;
 server.on("connection", (socket) => {
     const id = randomUUID();
     const player = { id, socket, pseudo: "", joined: -1, ready: false };
+    let scissors_holder: UUID|null = null;
 
     socket.onmessage = (msg) => {
         try {
@@ -102,17 +103,30 @@ server.on("connection", (socket) => {
                 case "ready":
                     player.ready = true;
 
-                    if (players.values().every((p) => p.ready)) 
-                        players.values().toArray()[randomInt(players.size)].socket.send(shared.create_message("scissors", {}));
+                    if (players.values().every((p) => p.ready)) {
+                        const sHolder = players.values().toArray()[randomInt(players.size)];
+                        scissors_holder = sHolder.id;
+                        sHolder.socket.send(shared.create_message("scissors", {}));
+                    }
 
                     break;
 
                 case "changeHand":
+                    if (id !== scissors_holder) break;
+
                     const handData = shared.parse("changeHand", msg)
                     if (handData !== null) 
                         broadcast(shared.create_message("changeHand", handData));
 
                     break;
+
+                case "selectCard":
+                    if (id !== scissors_holder) break;
+
+                    const cardData = shared.parse("selectCard", msg);
+                    console.log(cardData)
+                    if (cardData !== null) 
+                        broadcast(shared.create_message("selectCard", cardData));
             }
         } catch(e) {
             console.log("Ignored msg : " + msg.data);
