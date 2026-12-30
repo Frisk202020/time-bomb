@@ -28,14 +28,15 @@ function logout(player: Player) {
 }
 
 interface PlayerGameData {
-    cards: Map<UUID, Card>,
+    id: UUID,
+    cards: Map<string, Card>,
     traitor: boolean
 }
 
-type Game = Map<UUID, PlayerGameData>;
+type Game = Map<string, PlayerGameData>;
 
 function generate_game(): Game {
-    const game = new Map<UUID, PlayerGameData>();
+    const game = new Map<string, PlayerGameData>();
 
     for (const p of players.values()) {
         const cards = new Map<UUID, Card>();
@@ -43,18 +44,18 @@ function generate_game(): Game {
         for (let i = 0; i < 5; i++) 
             cards.set(randomUUID(), shared.cards[randomInt(shared.cards.length)]);
 
-        game.set(p.id, { cards, traitor: randomInt(1) === 1 });
+        game.set(p.pseudo, { id: p.id, cards, traitor: randomInt(1) === 1 });
     }
 
     return game;
 }
 
 let game: Game|null = null;
+let scissors_holder: UUID|null = null;
 
 server.on("connection", (socket) => {
     const id = randomUUID();
     const player = { id, socket, pseudo: "", joined: -1, ready: false };
-    let scissors_holder: UUID|null = null;
 
     socket.onmessage = (msg) => {
         try {
@@ -85,12 +86,14 @@ server.on("connection", (socket) => {
                     game = generate_game();
 
                     for (const p of players.values()) {
-                        const x = players.keys().map((k) => ({
-                            pseudo: players.get(k)!.pseudo,
-                            cards: game!.get(k)!.cards.keys().toArray()
-                        })).toArray();
+                        const x = players.values().map((p) => {                                            
+                            return {
+                                pseudo: p.pseudo,
+                                cards: game!.get(p.pseudo)!.cards.keys().toArray()
+                            };
+                        }).toArray();
 
-                        const gameData = game.get(p.id)!;
+                        const gameData = game.get(p.pseudo)!;
                         p.socket.send(shared.create_message("gameInfo", {
                             cards: gameData.cards.values().toArray(),
                             players: x,
@@ -114,7 +117,7 @@ server.on("connection", (socket) => {
                 case "changeHand":
                     if (id !== scissors_holder) break;
 
-                    const handData = shared.parse("changeHand", msg)
+                    const handData = shared.parse("changeHand", msg);
                     if (handData !== null) 
                         broadcast(shared.create_message("changeHand", handData));
 
@@ -124,11 +127,33 @@ server.on("connection", (socket) => {
                     if (id !== scissors_holder) break;
 
                     const cardData = shared.parse("selectCard", msg);
-                    console.log(cardData)
                     if (cardData !== null) 
                         broadcast(shared.create_message("selectCard", cardData));
+
+                case "cutCard":
+                    if (id !== scissors_holder || game === null) break;
+
+                    const cutData = shared.parse("cutCard", msg);
+                    if (cutData === null) break;
+
+                    const nextPlayer = players.get(game.get(cutData.player)!.id)!;
+
+                    const result = {
+                        player: cutData.player,
+                        card: cutData.card,
+                        result: game.get(cutData.player as UUID)!.cards.get(cutData.card as UUID)!
+                    };
+
+                    broadcast(shared.create_message("cutCardResult", result));
+                    new Promise((r) => setTimeout(r, 3000)).then(
+                        () => {
+                            scissors_holder = nextPlayer.id;
+                            nextPlayer.socket.send(shared.create_message("scissors", {}));
+                        }
+                    );
             }
         } catch(e) {
+            console.log(e)
             console.log("Ignored msg : " + msg.data);
         }
     };

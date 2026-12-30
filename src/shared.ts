@@ -32,7 +32,18 @@ export const event_parser = {
     }),
 
     selectCard: z.object({
-        card: z.string()
+        card: z.uuid()
+    }),
+
+    cutCard: z.object({
+        player: z.string(),
+        card: z.uuid()
+    }),
+
+    cutCardResult: z.object({
+        player: z.string(),
+        card: z.uuid(),
+        result: z.enum(cards)
     })
 };
 

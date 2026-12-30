@@ -1,7 +1,14 @@
 import shared, { BaseParams, event_parser } from "@/shared";
-import { useState } from "react";
+import { Dispatch, SetStateAction, useState } from "react";
 import { JSX } from "react/jsx-runtime";
 import z from "zod";
+
+type State = [string, Dispatch<SetStateAction<string>>]
+
+interface CardState {
+    sprite: State,
+    className: State
+}
 
 export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: z.infer<typeof event_parser.gameInfo> }) {
     const scissors = (msg: MessageEvent) => {
@@ -9,7 +16,7 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
         if (data === null) return false;
 
         base.socket.send(shared.create_message("changeHand", {
-            player: opponentNames.toArray()[0]
+            player: opponentNames[0]
         }));
 
         setDisabled(false);
@@ -25,14 +32,29 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
         return true;
     }
 
+    const selectHand = (msg: MessageEvent) => {
+        const data = shared.parse("selectCard", msg);
+        if (data === null) return false;
+
+        setSelectedCard(data.card);
+        return true;
+    }
+
     base.socket.onmessage = (msg) => {
         if (scissors(msg)) return;
         if (changeHand(msg)) return;
+        if (selectHand(msg)) return;
 
-        const data = shared.parse("selectCard", msg);
+        const data = shared.parse("cutCardResult", msg);
         if (data === null) return;
 
-        setSelectedCard(data.card);
+        setDisabled(true);
+
+        const state = player_cards.get(data.player)!.get(data.card)!;
+        state.className[1]("flip");
+
+        new Promise((r) => setTimeout(r, 1500)).then(() => state.sprite[1](data.result));
+        new Promise((r) => setTimeout(r, 3000)).then(() => state.className[1]("flipped"));
     }
 
     const [disabled, setDisabled] = useState(true);
@@ -44,15 +66,43 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
         {gameInfo.cards.map((x, i) => <p key={`card.${i}`}>{x}</p>)}
     </div>
 
+    const player_cards = new Map<string, Map<string, CardState>>();
+
     const players = new Map<string, JSX.Element>();
-    gameInfo.players.forEach((p) => players.set(p.pseudo, <div style={{display: "flex", flexWrap: "wrap"}}>
-        {p.cards.map((x, i) => <div className={`card${selectedCard === x ? '-selected' : ''}`} key={`${p.pseudo}.card.${i}`} onClick={() => {
-            if (!disabled) base.socket.send(shared.create_message("selectCard", {card: x}));
-        }}></div>)}
-    </div>));
+    gameInfo.players.forEach((p) => {
+        const states = new Map<string, CardState>();
 
-    const opponentNames = players.keys().filter((k) => k !== base.pseudo);
+        players.set(p.pseudo, <div className="center">
+            <p>Main de {p.pseudo}</p>
+            <div style={{display: "flex", flexWrap: "wrap"}}>
+                {p.cards.map((x, i) => {
+                    const state = {
+                        sprite: useState("Blank"),
+                        className: useState("")
+                    };
 
+                    states.set(x, state);
+                    return <div 
+                        className={`card ${state.className[0] === '' && selectedCard === x ? 'card-selected' : state.className[0]}`} 
+                        key={`${p.pseudo}.card.${i}`} 
+                        onDoubleClick={() => {
+                            if (!disabled && selectedCard === x) 
+                                base.socket.send(shared.create_message("cutCard", {player: p.pseudo, card: x}))
+                        }}
+                        onClick={() => {
+                            if (!disabled) base.socket.send(shared.create_message("selectCard", {card: x}));
+                        }
+                    }>
+                        <img src={`/${state.sprite[0]}.png`}></img>
+                    </div>
+                })}
+            </div>
+        </div>);
+
+        player_cards.set(p.pseudo, states);
+    });
+
+    const opponentNames = players.keys().filter((k) => k !== base.pseudo).toArray();
     const [selectedPlayer, setSelectedPlayer] = useState("");
     const [global, setGlobal] = useState(false);
 
@@ -68,7 +118,7 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
                     onClick={() => base.socket.send(shared.create_message("changeHand", { player: p }))}
                 >
                     {p === base.pseudo ? "Vous" : p}
-                </button>).toArray()}
+                </button>)}
             </div>
 
             <div style={{

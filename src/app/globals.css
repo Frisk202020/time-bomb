@@ -14,23 +14,55 @@ body, form, .center {
     flex-direction: column;
 }
 
-.card, .card-selected {
+.card {
     width: 70px;
     height: 100px;
     background-image: linear-gradient(#dc3d3d, #b15a2b);
     border: 10px solid;
     border-radius: 20px;
     margin: 30px;
-}
-
-.card:hover, .card-selected:hover {
-    cursor: pointer;
-}
-
-.card {
     border-color: white;
+}
+
+.card:hover {
+    cursor: pointer;
 }
 
 .card-selected {
     border-color: #ffd700;
+}
+
+@keyframes flip {
+    0% {
+        rotate: 0 1 0 0deg;
+    }
+
+    40% {
+        rotate: 0 1 0 90deg;
+    }
+
+    60% {
+        rotate: 0 1 0 90deg;
+    }
+
+    100% {
+        rotate: 0 1 0 180deg;
+    }
+}
+
+.flip, .flipped {
+    border-color: #f7ea9f;
+}
+
+.flip {
+    animation: flip 3s forwards;
+}
+
+.flipped {
+    rotate: 0 1 0 180deg
+}
+
+.card img {
+    width: 100%;
+    height: 100%;
 }
