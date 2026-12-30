@@ -3,9 +3,12 @@ body {
     height: 100vh;
 }
 
-body, form {
+body, form, .center, .center-row {
     display: flex;
     justify-content: center;
-    flex-direction: column;
     align-items: center;
+}
+
+body, form, .center {
+    flex-direction: column;
 }

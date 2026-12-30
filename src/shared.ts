@@ -2,7 +2,9 @@ import { Dispatch, JSX, SetStateAction } from "react";
 import { MessageEvent as ServerMessage } from "ws";
 import z from "zod";
 
-const event_parser = {
+const cards = ["Blank", "Cable", "Bomb"] as const;
+
+export const event_parser = {
     connect: z.object({
         pseudo: z.string()
     }),
@@ -12,21 +14,30 @@ const event_parser = {
         master: z.string()
     }),
 
-    start: z.object({})
-}
+    gameInfo: z.object({
+        players: z.array(z.object({
+            pseudo: z.string(),
+            cards: z.array(z.uuid())
+        })),
+        cards: z.array(z.enum(cards)),
+        traitor: z.boolean()
+    }),
+
+    start: z.object({}),
+    ready: z.object({}),
+    scissors: z.object({}),
+    changeHand: z.object({
+        player: z.string()
+    })
+};
 
 type EventParser = typeof event_parser;
-type EventKey = keyof EventParser;
+export type EventKey = keyof EventParser;
 type EventValue<K extends EventKey> = z.infer<EventParser[K]>;
-
-export interface BaseParams {
-    pseudo: string,
-    socket: WebSocket,
-    display: Dispatch<SetStateAction<JSX.Element>>
-}
 
 const shared = {
     serverPort: 8080,
+    cards,
 
     create_message: <K extends EventKey>(event: K, content: EventValue<K>) => JSON.stringify({
         event, content
@@ -45,3 +56,11 @@ const shared = {
 }
 
 export default shared;
+
+export interface BaseParams {
+    pseudo: string,
+    socket: WebSocket,
+    display: Dispatch<SetStateAction<JSX.Element>>
+}
+
+export type Card = typeof shared.cards[number];

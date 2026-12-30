@@ -19,10 +19,10 @@ export default function Lobby({ base, players, master } : { base: BaseParams, pl
     base.socket.onmessage = (msg) => {
         if (parse_lobby(msg)) return;
         
-        const data = shared.parse("start", msg);
+        const data = shared.parse("gameInfo", msg);
         if (data === null) return;
 
-        base.display(<Game base={base}></Game>)
+        base.display(<Game base={base} gameInfo={data}></Game>)
     };
     
     return <>
