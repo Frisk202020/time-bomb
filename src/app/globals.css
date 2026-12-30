@@ -66,3 +66,14 @@ body, form, .center {
     width: 100%;
     height: 100%;
 }
+
+button {
+    background-color: #ffd700;
+    border: 5px solid #f7ea9f;
+    border-radius: 20px;
+    padding: 10px;
+}
+
+button:hover:not(:disabled) {
+    cursor: pointer;
+}

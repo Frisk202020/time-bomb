@@ -29,7 +29,10 @@ export default function Home() {
             ws.send(data);
         }}>
             <label htmlFor="pseudo">Pseudo</label>
-            <input name="pseudo" required={true}></input>
+            <input style={{
+                marginTop: "1vh",
+                marginBottom: "3vh"
+            }} name="pseudo" required={true}></input>
             <button type="submit">Se connecter</button>
         </form>);
 
