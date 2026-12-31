@@ -100,6 +100,23 @@ class Game {
             if (x.size === hand_size) players_left.splice(i, 1);
         }
 
+        // shuffle order 
+        for (const p of players.values()) {
+            const map = round.get(p.pseudo)!;
+            const newMap = new Map<UUID, Card>();
+            const cards = map.keys().toArray();
+            const n = cards.length;
+
+            for (let i = 0; i < n; i++) {
+                const i = randomInt(cards.length);
+                const id = cards[i];
+                newMap.set(id, map.get(id)!);
+                cards.splice(i, 1);
+            }
+
+            round.set(p.pseudo, newMap);
+        }
+
         return round;
     }
 }
@@ -117,6 +134,9 @@ server.on("connection", (socket) => {
                 case "connect":
                     const connectData = shared.parse("connect", msg);
                     if (connectData === null) return;
+
+                    // block duplicate pseudo
+                    if (players.values().find((p) => p.pseudo === connectData.pseudo) !== undefined) return;
 
                     player.pseudo = connectData.pseudo;
                     player.joined = Date.now();

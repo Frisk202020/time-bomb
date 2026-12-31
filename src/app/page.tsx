@@ -24,7 +24,6 @@ export default function Home() {
                 content: { pseudo: player_pseudo }
             });
 
-            console.log("connect");
             ws.send(data);
         }}>
             <label htmlFor="pseudo">Pseudo</label>
