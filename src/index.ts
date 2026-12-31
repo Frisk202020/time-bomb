@@ -11,7 +11,7 @@ interface Player {
 }
 
 const players: Map<UUID, Player> = new Map();
-const server = new WebSocketServer({ port: shared.serverPort });
+const server = new WebSocketServer({ host: "0.0.0.0", port: shared.serverPort });
 
 const broadcast = (msg: string) => players.values().forEach((p) => p.socket.send(msg));
 const get_master = () => players.values().toArray().filter((p) => p.joined != -1).sort((a, b) => a.joined - b.joined)[0];
