@@ -1,16 +1,49 @@
-import shared, { BaseParams, event_parser } from "@/shared";
-import { Dispatch, SetStateAction, useState } from "react";
+import shared, { BaseParams, Card, GameInfo } from "@/shared";
+import { useRef, useState } from "react";
 import { JSX } from "react/jsx-runtime";
-import z from "zod";
-
-type State = [string, Dispatch<SetStateAction<string>>]
 
 interface CardState {
-    sprite: State,
-    className: State
+    sprite: Card,
+    className: string
 }
 
-export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: z.infer<typeof event_parser.gameInfo> }) {
+function buildDisplayMap(info: GameInfo) {
+    const initialCardStates = new Map<string, Map<string, CardState>>()
+
+    for (const p of info.players) {
+        const map = new Map<string, CardState>();
+
+        for (const x of p.cards) {
+            map.set(x, {
+                sprite: "Blank",
+                className: ""
+            })
+        }
+
+        initialCardStates.set(p.pseudo, map);
+    }
+
+    return initialCardStates;
+}
+
+export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: GameInfo }) {
+    const roundIdRef = useRef(0);
+    const [currentGameInfo, setCurrentGameInfo] = useState(gameInfo);
+    const [cardDisplayStates, _setCardDisplayStates] = useState(buildDisplayMap(gameInfo));
+    const setCardDisplayStates = (roundId: number, pseudo: string, card: string, value: { sprite?: Card, className?: string }) => {
+        if (roundId !== roundIdRef.current) return;
+
+        _setCardDisplayStates((prev) => {
+            const next = new Map(prev);
+
+            const x = next.get(pseudo)!.get(card)!;
+            x.className = value.className ?? x.className;
+            x.sprite = value.sprite ?? x.sprite;
+
+            return next;
+        })
+    }
+
     const scissors = (msg: MessageEvent) => {
         const data = shared.parse("scissors", msg);
         if (data === null) return false;
@@ -40,44 +73,58 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
         return true;
     }
 
+    const cutCardResult = (msg: MessageEvent) => {
+        const data = shared.parse("cutCardResult", msg);
+        if (data === null) return false;
+
+        const roundId = roundIdRef.current;
+        setDisabled(true);
+        setCardDisplayStates(roundId, data.player, data.card, { className: "flip" });
+
+        new Promise((r) => setTimeout(r, 1500)).then(() => setCardDisplayStates(roundId, data.player, data.card, { sprite: data.result }));
+        new Promise((r) => setTimeout(r, 3000)).then(() => setCardDisplayStates(roundId, data.player, data.card, { className: "flipped" }));
+
+        return true;
+    }
+
     base.socket.onmessage = (msg) => {
         if (scissors(msg)) return;
         if (changeHand(msg)) return;
         if (selectHand(msg)) return;
-
-        const data = shared.parse("cutCardResult", msg);
+        if (cutCardResult(msg)) return;
+        
+        const data = shared.parse("nextRound", msg);
         if (data === null) return;
 
-        setDisabled(true);
+        const newInfo: GameInfo = {
+            traitor: gameInfo.traitor,
+            players: data.players,
+            cards: data.cards
+        }
 
-        const state = player_cards.get(data.player)!.get(data.card)!;
-        state.className[1]("flip");
-
-        new Promise((r) => setTimeout(r, 1500)).then(() => state.sprite[1](data.result));
-        new Promise((r) => setTimeout(r, 3000)).then(() => state.className[1]("flipped"));
+        roundIdRef.current += 1;
+        setCurrentGameInfo(newInfo);
+        _setCardDisplayStates(buildDisplayMap(newInfo));
+        if (data.scissors === base.pseudo) {
+            setDisabled(false);
+            base.socket.send(shared.create_message("changeHand", { player: opponentNames[0] }))
+        }
     }
 
     const [disabled, setDisabled] = useState(true);
     const [ready, setReady] = useState(false);
     const [selectedCard, setSelectedCard] = useState<string|null>(null);
 
-    const player_cards = new Map<string, Map<string, CardState>>();
     const players = new Map<string, JSX.Element>();
-    gameInfo.players.forEach((p) => {
-        const states = new Map<string, CardState>();
-
+    currentGameInfo.players.forEach((p) => {
         players.set(p.pseudo, <div className="center">
             <p>Main de {p.pseudo}</p>
             <div style={{display: "flex", flexWrap: "wrap"}}>
                 {p.cards.map((x, i) => {
-                    const state = {
-                        sprite: useState("Blank"),
-                        className: useState("")
-                    };
+                    const state = cardDisplayStates.get(p.pseudo)!.get(x)!;
 
-                    states.set(x, state);
                     return <div 
-                        className={`card ${state.className[0] === '' && selectedCard === x ? 'card-selected' : state.className[0]}`} 
+                        className={`card ${state.className === '' && selectedCard === x ? 'card-selected' : state.className}`} 
                         key={`${p.pseudo}.card.${i}`} 
                         onDoubleClick={() => {
                             if (!disabled && selectedCard === x) 
@@ -87,20 +134,18 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
                             if (!disabled) base.socket.send(shared.create_message("selectCard", {card: x}));
                         }
                     }>
-                        <img src={`/${state.sprite[0]}.png`}></img>
+                        <img src={`/${state.sprite}.png`}></img>
                     </div>
                 })}
             </div>
         </div>);
-
-        player_cards.set(p.pseudo, states);
     });
 
     const ownHand = <div className="center">
         <p>Main personnelle</p>
         <div style={{width: "80vw", display: "flex", flexWrap: "wrap"}}>
-            {gameInfo.cards.map((x, i) => <div
-                className={`card ${player_cards.get(base.pseudo)!.get(x.id)!.className[0] === 'flipped' ? 'flipped' : ''}`}
+            {currentGameInfo.cards.map((x, i) => <div
+                className={`card ${cardDisplayStates.get(base.pseudo)!.get(x.id)!.className === 'flipped' ? 'flipped' : ''}`}
                 key={`card.${i}`}
             >
                 <img src={`/${x.value}.png`}></img>

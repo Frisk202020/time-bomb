@@ -3,8 +3,16 @@ import { MessageEvent as ServerMessage } from "ws";
 import z from "zod";
 
 const cards = ["Blank", "Cable", "Bomb"] as const;
+const playersCardInfo = z.array(z.object({
+    pseudo: z.string(),
+    cards: z.array(z.uuid())
+}));
+const ownCardInfo = z.array(z.object({
+    id: z.uuid(),
+    value: z.enum(cards)
+}));
 
-export const event_parser = {
+const event_parser = {
     connect: z.object({
         pseudo: z.string()
     }),
@@ -15,15 +23,15 @@ export const event_parser = {
     }),
 
     gameInfo: z.object({
-        players: z.array(z.object({
-            pseudo: z.string(),
-            cards: z.array(z.uuid())
-        })),
-        cards: z.array(z.object({
-            id: z.uuid(),
-            value: z.enum(cards)
-        })),
+        players: playersCardInfo,
+        cards: ownCardInfo,
         traitor: z.boolean()
+    }),
+
+    nextRound: z.object({
+        players: playersCardInfo,
+        cards: ownCardInfo,
+        scissors: z.string()
     }),
 
     start: z.object({}),
@@ -83,3 +91,8 @@ export interface BaseParams {
 }
 
 export type Card = typeof shared.cards[number];
+export interface RoundCardInfo {
+    players: z.infer<typeof playersCardInfo>,
+    cards: z.infer<typeof ownCardInfo>
+}
+export type GameInfo = z.infer<typeof event_parser.gameInfo>
