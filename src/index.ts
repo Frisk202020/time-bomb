@@ -15,19 +15,20 @@ const server = new WebSocketServer({ port: shared.serverPort });
 
 const broadcast = (msg: string) => players.values().forEach((p) => p.socket.send(msg));
 const get_master = () => players.values().toArray().filter((p) => p.joined != -1).sort((a, b) => a.joined - b.joined)[0];
-const lobby_message = (master: string) => shared.create_message("lobby", { players: players.size, master });
+const lobby_message = (pseudo: string, master: string) => shared.create_message("lobby", { pseudo, players: players.size, master });
 
 function logout(player: Player) {
+    console.log(`${player.pseudo} logs out...`);
     players.delete(player.id);
 
     if (game === null) {
         const master = get_master();
         if (master === undefined) return;
 
-        const msg = lobby_message(master.pseudo);
-        broadcast(msg);
+        for (const p of players.values()) p.socket.send(lobby_message(p.pseudo, master.pseudo)); 
     } else {
-        // close game with button to reload
+        game = null;
+        for (const p of players.values()) p.socket.close();
     }
 }
 
@@ -70,7 +71,6 @@ class Game {
             cards: this.cards.get(player)!.entries().map(([k, v]) => ({ id: k, value: v})).toArray()
         }
     }
-
 
     static #generate_pool(players: number): Map<UUID, Card> {
         const out = new Map<UUID, Card>();
@@ -122,15 +122,14 @@ server.on("connection", (socket) => {
                     player.joined = Date.now();
 
                     const current_master = get_master()?.pseudo;
-                    if (current_master !== undefined) {
-                        const b_msg = shared.create_message("lobby", { players: players.size + 1, master: current_master });
-                        broadcast(b_msg);
-                    }
+                    if (current_master !== undefined) 
+                        for (const p of players.values()) 
+                            p.socket.send(lobby_message(p.pseudo, current_master));
 
                     players.set(id, player);
 
                     const master = get_master();
-                    socket.send(lobby_message(master.pseudo));
+                    socket.send(lobby_message(player.pseudo, master.pseudo));
                     break;
 
                 case "start":

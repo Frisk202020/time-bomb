@@ -18,6 +18,7 @@ const event_parser = {
     }),
     
     lobby: z.object({
+        pseudo: z.string(),
         players: z.number().min(1),
         master: z.string()
     }),
@@ -84,10 +85,11 @@ const shared = {
 
 export default shared;
 
+export type SetDisplay = Dispatch<SetStateAction<JSX.Element>>;
 export interface BaseParams {
     pseudo: string,
     socket: WebSocket,
-    display: Dispatch<SetStateAction<JSX.Element>>
+    display: SetDisplay
 }
 
 export type Card = typeof shared.cards[number];

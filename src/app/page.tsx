@@ -1,8 +1,7 @@
 "use client"
 
-import shared from "@/shared";
 import { useEffect, useState } from "react";
-import Lobby from "./lobby";
+import open_socket from "./open_socket";
 
 export default function Home() {
     let player_pseudo: string = "";
@@ -10,8 +9,7 @@ export default function Home() {
     const [display, setDisplay] = useState(<p>Connecting...</p>);
 
     useEffect(() => {
-        const protocol = window.location.protocol === 'http:' ? 'ws' : 'wss';
-        const ws = new WebSocket(`${protocol}://${window.location.hostname}:8080`);
+        const ws = open_socket(window, setDisplay);
 
         ws.onopen = () => setDisplay(<form onSubmit={(ev) => {
             ev.preventDefault();
@@ -26,6 +24,7 @@ export default function Home() {
                 content: { pseudo: player_pseudo }
             });
 
+            console.log("connect");
             ws.send(data);
         }}>
             <label htmlFor="pseudo">Pseudo</label>
@@ -35,18 +34,6 @@ export default function Home() {
             }} name="pseudo" required={true}></input>
             <button type="submit">Se connecter</button>
         </form>);
-
-        ws.onmessage = (msg) => {
-            const lobbyData = shared.parse("lobby", msg);
-            if (lobbyData === null) return;
-
-            const base = { pseudo: player_pseudo, socket: ws, display: setDisplay };
-            setDisplay(<Lobby base={base} players={lobbyData.players} master={lobbyData.master}></Lobby>);
-        }  
-
-        ws.onerror = (err) => {
-            console.error(JSON.stringify(err));
-        }
     }, []);
 
     return display;

@@ -1,6 +1,7 @@
 import shared, { BaseParams, Card, GameInfo } from "@/shared";
 import { useRef, useState } from "react";
 import { JSX } from "react/jsx-runtime";
+import Results from "./results";
 
 interface CardState {
     sprite: Card,
@@ -28,6 +29,32 @@ function buildDisplayMap(info: GameInfo) {
 
 export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: GameInfo }) {
     const roundIdRef = useRef(0);
+    const foundBomb = useRef(false);
+    const cables = useRef(0);
+
+    const is_ended = () => foundBomb.current || cables.current === players.size;
+    
+    const try_end_game = () => {
+        if (!is_ended()) return false;
+
+        setDisabled(true);
+        base.socket.close();
+
+        return true;
+    }
+
+    const end_game = (traitorsWon: boolean|null) => new Promise((r) => setTimeout(r, 2000)).then(
+        () => base.display(<Results traitorsWon={traitorsWon} pseudo={base.pseudo} display={base.display}></Results>)
+    );
+
+    const try_display_results = () => {
+        if (is_ended()) end_game(foundBomb.current)
+    }
+
+    base.socket.onclose = () => {
+        if (!is_ended()) end_game(null);
+    }
+
     const [currentGameInfo, setCurrentGameInfo] = useState(gameInfo);
     const [cardDisplayStates, _setCardDisplayStates] = useState(buildDisplayMap(gameInfo));
     const setCardDisplayStates = (roundId: number, pseudo: string, card: string, value: { sprite?: Card, className?: string }) => {
@@ -77,17 +104,27 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
         const data = shared.parse("cutCardResult", msg);
         if (data === null) return false;
 
+        switch(data.result) {
+            case "Bomb": foundBomb.current = true; break;
+            case "Cable": cables.current++; break;
+        }
+
         const roundId = roundIdRef.current;
         setDisabled(true);
         setCardDisplayStates(roundId, data.player, data.card, { className: "flip" });
 
         new Promise((r) => setTimeout(r, 1500)).then(() => setCardDisplayStates(roundId, data.player, data.card, { sprite: data.result }));
-        new Promise((r) => setTimeout(r, 3000)).then(() => setCardDisplayStates(roundId, data.player, data.card, { className: "flipped" }));
+        new Promise((r) => setTimeout(r, 3000)).then(() => {
+            setCardDisplayStates(roundId, data.player, data.card, { className: "flipped" });
+            try_display_results();
+        });
 
         return true;
     }
 
     base.socket.onmessage = (msg) => {
+        if (try_end_game()) return;
+
         if (scissors(msg)) return;
         if (changeHand(msg)) return;
         if (selectHand(msg)) return;
