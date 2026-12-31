@@ -31,6 +31,7 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
     const roundIdRef = useRef(0);
     const foundBomb = useRef(false);
     const cables = useRef(0);
+    const [cablesDisplay, setCablesDisplay] = useState(0);
 
     const is_ended = () => foundBomb.current || cables.current === players.size;
     
@@ -116,6 +117,7 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
         new Promise((r) => setTimeout(r, 1500)).then(() => setCardDisplayStates(roundId, data.player, data.card, { sprite: data.result }));
         new Promise((r) => setTimeout(r, 3000)).then(() => {
             setCardDisplayStates(roundId, data.player, data.card, { className: "flipped" });
+            setCablesDisplay(cables.current);
             try_display_results();
         });
 
@@ -178,6 +180,10 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
         </div>);
     });
 
+    const team = gameInfo.traitor 
+        ? <span style={{color: "red"}}>Moriarty</span>
+        : <span style={{color: "blue"}}>Sherlock</span>;
+
     const ownHand = <div className="center">
         <p>Main personnelle</p>
         <div style={{width: "80vw", display: "flex", flexWrap: "wrap"}}>
@@ -188,6 +194,7 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
                 <img src={`/${x.value}.png`}></img>
             </div>)}
         </div>
+        <p>Vous êtes dans l'équipe {team}</p>
     </div>
 
     const opponentNames = players.keys().filter((k) => k !== base.pseudo).toArray();
@@ -200,6 +207,7 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
                 width: "20vw",
                 height: "90vh"
             }}>
+                <p>Mains adverses</p>
                 {opponentNames.map((p, i) => <button 
                     disabled={disabled} 
                     key={`player.${i}`} 
@@ -207,6 +215,7 @@ export default function Game({ base, gameInfo } : { base: BaseParams, gameInfo: 
                 >
                     {p}
                 </button>)}
+                <p>Fils coupés : {cablesDisplay} / {players.size}</p>
             </div>
 
             <div style={{
