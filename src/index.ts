@@ -42,7 +42,7 @@ class Game {
 
     constructor() {
         this.pool = Game.#generate_pool(players.size);
-        this.cards = Game.#shuffle(this.pool);
+        this.cards = Game.#shuffle(this.pool, this.roundId);
 
         const players_left = players.keys().toArray();
         this.scissors_holder = players_left[randomInt(players_left.length)];
@@ -55,7 +55,7 @@ class Game {
         }
     }
 
-    shuffle = () => this.cards = Game.#shuffle(this.pool);
+    shuffle = () => this.cards = Game.#shuffle(this.pool, this.roundId);
 
     cards_view(player: string): RoundCardInfo {    
         const global = players.values().map((p) => {                                            
@@ -71,16 +71,6 @@ class Game {
         }
     }
 
-    static #hand_size(cards: Map<UUID, Card>) {
-        const n = cards.size;
-
-        if (n % 5 === 0) return 5;
-        if (n % 4 === 0) return 4;
-        if (n % 3 === 0) return 3;
-        if (n % 2 === 0) return 2;
-
-        throw new Error("Can't decide hand size for pool size " + n);
-    }
 
     static #generate_pool(players: number): Map<UUID, Card> {
         const out = new Map<UUID, Card>();
@@ -92,10 +82,10 @@ class Game {
         return out;
     }
 
-    static #shuffle(cards: Map<UUID, Card>): Map<string, Map<UUID, Card>> {
+    static #shuffle(cards: Map<UUID, Card>, roundId: number): Map<string, Map<UUID, Card>> {
         const players_left = Array<string>();
         const round = new Map<string, Map<UUID, Card>>();
-        const size = Game.#hand_size(cards);
+        const hand_size = 5 - roundId;
 
         for (const p of players.values()) {
             players_left.push(p.pseudo);
@@ -107,7 +97,7 @@ class Game {
             const x = round.get(players_left[i])!;
             x.set(k, v);
 
-            if (x.size === size) players_left.splice(i, 1);
+            if (x.size === hand_size) players_left.splice(i, 1);
         }
 
         return round;
@@ -215,12 +205,13 @@ server.on("connection", (socket) => {
                                 }
 
                                 game.roundId++;
-                                game.roundProgress = 0;
+                                game.roundProgress = 1;
                                 game.shuffle();
                                 game.scissors_holder = nextPlayer.id;
 
                                 for (const p of players.values()) {
                                     const cardInfo = game.cards_view(p.pseudo);
+                    
 
                                     p.socket.send(shared.create_message("nextRound", {
                                         players: cardInfo.players,
